@@ -56,16 +56,55 @@ public class TaskService(AppDbContext db, TimeProvider clock)
     public async Task<TaskResponse> UpdateAsync(int id, SaveTaskRequest request, CancellationToken ct)
     {
         var task = await FindAsync(id, ct);
-        await EnsureAssigneeExistsAsync(request.AssigneeId!.Value, ct);
+        var newAssigneeId = request.AssigneeId!.Value;
+        await EnsureAssigneeExistsAsync(newAssigneeId, ct);
+        if (task.Status == TaskItemStatus.InProgress && task.AssigneeId != newAssigneeId)
+        {
+            await EnsureCanTakeActiveTaskAsync(newAssigneeId, ct);
+        }
 
         task.Title = request.Title!;
         task.Description = request.Description;
-        task.AssigneeId = request.AssigneeId.Value;
+        task.AssigneeId = newAssigneeId;
         task.Priority = request.Priority!.Value;
         task.DueDate = request.DueDate!.Value;
         await db.SaveChangesAsync(ct);
 
         return await GetAsync(id, ct);
+    }
+
+    public async Task<TaskResponse> ChangeStatusAsync(
+        int id, TaskItemStatus newStatus, User changedBy, CancellationToken ct)
+    {
+        var task = await db.Tasks.Include(t => t.SubTasks).SingleOrDefaultAsync(t => t.Id == id, ct)
+            ?? throw TaskNotFound(id);
+
+        task.ChangeStatus(newStatus, changedBy, clock.GetUtcNow().UtcDateTime);
+        if (newStatus == TaskItemStatus.InProgress)
+        {
+            await EnsureCanTakeActiveTaskAsync(task.AssigneeId, ct);
+        }
+        await db.SaveChangesAsync(ct);
+
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<List<StatusChangeResponse>> GetStatusHistoryAsync(int id, CancellationToken ct)
+    {
+        if (!await db.Tasks.AnyAsync(t => t.Id == id, ct))
+        {
+            throw TaskNotFound(id);
+        }
+
+        return await db.StatusChanges
+            .Where(c => c.TaskItemId == id)
+            .OrderBy(c => c.Id)
+            .Select(c => new StatusChangeResponse(
+                c.FromStatus,
+                c.ToStatus,
+                new UserSummary(c.ChangedByUserId, c.ChangedBy!.Name),
+                c.ChangedAt))
+            .ToListAsync(ct);
     }
 
     public async Task DeleteAsync(int id, CancellationToken ct)
@@ -105,6 +144,22 @@ public class TaskService(AppDbContext db, TimeProvider clock)
         {
             throw new AppException(ErrorKind.Invalid, "assignee_not_found",
                 $"Atanmak istenen kullanıcı bulunamadı: {userId}.");
+        }
+    }
+
+    /// <summary>
+    /// Kullanıcının bir aktif görev daha alabileceğini doğrular. Veritabanındaki kayıtlı durumu sayar;
+    /// bu yüzden yeni durum veya yeni atanan kişi kaydedilmeden önce çağrılmalıdır.
+    /// </summary>
+    private async Task EnsureCanTakeActiveTaskAsync(int userId, CancellationToken ct)
+    {
+        var activeCount = await db.Tasks.CountAsync(
+            t => t.AssigneeId == userId && t.Status == TaskItemStatus.InProgress, ct);
+
+        if (activeCount >= TaskLimits.MaxInProgressPerUser)
+        {
+            throw new AppException(ErrorKind.Conflict, "in_progress_limit",
+                $"Bir kullanıcının aynı anda en fazla {TaskLimits.MaxInProgressPerUser} görevi InProgress olabilir.");
         }
     }
 

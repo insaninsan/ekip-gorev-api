@@ -26,6 +26,12 @@ public record SaveTaskRequest
     public DateOnly? DueDate { get; init; }
 }
 
+public record ChangeStatusRequest
+{
+    [Required(ErrorMessage = "Yeni durum zorunludur: InProgress veya Done.")]
+    public TaskItemStatus? Status { get; init; }
+}
+
 public record AddSubTaskRequest
 {
     [Required(ErrorMessage = "Başlık zorunludur.")]

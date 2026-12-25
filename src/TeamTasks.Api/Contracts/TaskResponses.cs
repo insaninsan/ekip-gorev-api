@@ -36,6 +36,12 @@ public record TaskResponse(
             .ToList());
 }
 
+public record StatusChangeResponse(
+    TaskItemStatus FromStatus,
+    TaskItemStatus ToStatus,
+    UserSummary ChangedBy,
+    DateTime ChangedAt);
+
 public record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)
 {
     public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);

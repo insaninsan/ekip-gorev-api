@@ -43,3 +43,6 @@ app.UseWhen(
 app.MapControllers();
 
 app.Run();
+
+// Testlerin uygulamayı WebApplicationFactory<Program> ile başlatabilmesi için.
+public partial class Program;

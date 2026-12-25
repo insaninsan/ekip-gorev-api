@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using TeamTasks.Api.Contracts;
+using TeamTasks.Api.Http;
 using TeamTasks.Api.Services;
 
 namespace TeamTasks.Api.Controllers;
 
 [ApiController]
 [Route("api/tasks")]
-public class TasksController(TaskService tasks) : ControllerBase
+public class TasksController(TaskService tasks, CurrentUser currentUser) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResponse<TaskResponse>> List([FromQuery] TaskListQuery query, CancellationToken ct) =>
@@ -34,6 +35,14 @@ public class TasksController(TaskService tasks) : ControllerBase
         await tasks.DeleteAsync(id, ct);
         return NoContent();
     }
+
+    [HttpPut("{id:int}/status")]
+    public Task<TaskResponse> ChangeStatus(int id, ChangeStatusRequest request, CancellationToken ct) =>
+        tasks.ChangeStatusAsync(id, request.Status!.Value, currentUser.User, ct);
+
+    [HttpGet("{id:int}/status-history")]
+    public Task<List<StatusChangeResponse>> StatusHistory(int id, CancellationToken ct) =>
+        tasks.GetStatusHistoryAsync(id, ct);
 
     [HttpPost("{id:int}/subtasks")]
     [ProducesResponseType<SubTaskResponse>(StatusCodes.Status201Created)]
