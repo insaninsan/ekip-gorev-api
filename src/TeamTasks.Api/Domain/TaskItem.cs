@@ -19,4 +19,18 @@ public class TaskItem
 
     public List<SubTask> SubTasks { get; } = [];
     public List<StatusChange> StatusChanges { get; } = [];
+
+    public SubTask AddSubTask(string title)
+    {
+        // Aksi halde "Done görevin bütün alt görevleri tamamlanmıştır" kuralı sonradan bozulurdu.
+        if (Status == TaskItemStatus.Done)
+        {
+            throw new AppException(ErrorKind.Conflict, "task_already_done",
+                "Tamamlanmış göreve alt görev eklenemez.");
+        }
+
+        var subTask = new SubTask { Title = title };
+        SubTasks.Add(subTask);
+        return subTask;
+    }
 }
