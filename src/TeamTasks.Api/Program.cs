@@ -11,6 +11,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<TaskService>();
+builder.Services.AddScoped<WorkloadReportService>();
+builder.Services.AddScoped<SampleDataSeeder>();
 
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDefaults.Apply);
@@ -31,6 +33,14 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+
+    // "dotnet run --project src/TeamTasks.Api -- seed": örnek veriyi ekler ve çıkar.
+    if (args.Contains("seed"))
+    {
+        var count = await scope.ServiceProvider.GetRequiredService<SampleDataSeeder>().SeedAsync();
+        Console.WriteLine($"{count} örnek görev eklendi.");
+        return;
+    }
 }
 
 app.UseExceptionHandler();
