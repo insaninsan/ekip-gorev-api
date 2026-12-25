@@ -79,6 +79,7 @@ Uygulama açıldıktan sonraki ilk istek yaklaşık 180 ms sürüyor (derleme ve
 - **Alt görevin tamamlanması geri alınamaz.** Görevler geri gitmediği için alt görevlerde de aynı yaklaşımı izledim. İkinci kez tamamlamak hata vermez.
 - **Durum, güncelleme isteğiyle değişmez.** `PUT /api/tasks/{id}` içinde `status` gönderilirse yok saymak yerine 400 dönüyor; istemci durumun değiştiğini sanmasın.
 - **Herkes görevin kişisini değiştirebilir.** Belge güncellemeyi herkese açıyor. Bunun sonucu olarak bir üye görevi kendine atayıp sonra ilerletebilir. Belgede olmayan bir kısıt eklemek yerine böyle bıraktım.
+- **Aynı görevi iki kişi aynı anda düzenlerse son kaydeden kazanır.** İş kuralları bozulmaz, ama ilk kişinin başlık veya tarih değişikliği uyarı verilmeden ezilebilir. Dört kişilik ekipte nadir olacağı için kabul ettim. Gerekirse göreve bir sürüm numarası ekler, eski sürümle gelen güncellemeyi 409 ile reddederdim.
 - **Gecikme gün bazında ve UTC'ye göre.** Son tarihi bugün olan görev gecikmiş sayılmaz. Türkiye'de 00.00 – 03.00 arasında rapor bir önceki güne göre hesaplanır.
 - **Geçmiş bir son tarih girilebilir.** Zaten gecikmiş bir iş de sisteme eklenebilmeli.
 - **Tamamlanan görev, şu an atandığı kişinin ortalamasına yazılır.** Done bir görev başkasına atanırsa ortalama da onunla gider.
