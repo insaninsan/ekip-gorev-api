@@ -1,0 +1,117 @@
+# İş kurallarını sırayla dener. Boş veritabanıyla başlandığında görev numaraları 1'den başlar;
+# değilse aşağıdaki taskId ve subTaskId değerlerini gelen cevaba göre değiştir.
+@host = http://localhost:5194
+@ayse = 1
+@mehmet = 2
+@zeynep = 3
+@taskId = 1
+@subTaskId = 1
+
+### Kullanıcılar
+GET {{host}}/api/users
+X-User-Id: {{ayse}}
+
+### Kullanıcı belirtilmemiş → 401
+GET {{host}}/api/users
+
+### Görev oluştur (ToDo başlar)
+POST {{host}}/api/tasks
+X-User-Id: {{ayse}}
+Content-Type: application/json
+
+{
+  "title": "Giriş hatasını düzelt",
+  "description": "Hatalı şifrede 500 dönüyor",
+  "assigneeId": 2,
+  "priority": "High",
+  "dueDate": "2027-01-15"
+}
+
+### Eksik alanlar → 400
+POST {{host}}/api/tasks
+X-User-Id: {{ayse}}
+Content-Type: application/json
+
+{ "priority": "High" }
+
+### Alt görev ekle
+POST {{host}}/api/tasks/{{taskId}}/subtasks
+X-User-Id: {{mehmet}}
+Content-Type: application/json
+
+{ "title": "Hatayı tekrarlayan test yaz" }
+
+### Kural 1: ToDo doğrudan Done yapılamaz → 409
+PUT {{host}}/api/tasks/{{taskId}}/status
+X-User-Id: {{mehmet}}
+Content-Type: application/json
+
+{ "status": "Done" }
+
+### Kural 4: Zeynep, Mehmet'in görevini ilerletemez → 403
+PUT {{host}}/api/tasks/{{taskId}}/status
+X-User-Id: {{zeynep}}
+Content-Type: application/json
+
+{ "status": "InProgress" }
+
+### Mehmet görevi başlatır → 200
+PUT {{host}}/api/tasks/{{taskId}}/status
+X-User-Id: {{mehmet}}
+Content-Type: application/json
+
+{ "status": "InProgress" }
+
+### Kural 2: tamamlanmamış alt görev varken Done yapılamaz → 409
+PUT {{host}}/api/tasks/{{taskId}}/status
+X-User-Id: {{mehmet}}
+Content-Type: application/json
+
+{ "status": "Done" }
+
+### Alt görevi tamamla
+POST {{host}}/api/tasks/{{taskId}}/subtasks/{{subTaskId}}/complete
+X-User-Id: {{mehmet}}
+
+### Artık tamamlanabilir → 200
+PUT {{host}}/api/tasks/{{taskId}}/status
+X-User-Id: {{mehmet}}
+Content-Type: application/json
+
+{ "status": "Done" }
+
+### Kural 5: durum geçmişi
+GET {{host}}/api/tasks/{{taskId}}/status-history
+X-User-Id: {{ayse}}
+
+### Kural 3'ü denemek için: Mehmet'e görev oluştur (4 kez gönder), sonra taskId'yi değiştirerek
+# "Mehmet görevi başlatır" isteğini her biri için gönder. Dördüncüsü → 409
+POST {{host}}/api/tasks
+X-User-Id: {{ayse}}
+Content-Type: application/json
+
+{ "title": "Sınır denemesi", "assigneeId": 2, "priority": "Low", "dueDate": "2027-02-01" }
+
+### Listeleme: filtre ve sayfalama
+GET {{host}}/api/tasks?status=ToDo&assigneeId={{mehmet}}&page=1&pageSize=10
+X-User-Id: {{zeynep}}
+
+### Güncelleme (bütün alanlar gönderilir, durum hariç)
+PUT {{host}}/api/tasks/{{taskId}}
+X-User-Id: {{zeynep}}
+Content-Type: application/json
+
+{
+  "title": "Giriş hatasını düzelt (güncellendi)",
+  "assigneeId": 3,
+  "priority": "Medium",
+  "dueDate": "2027-01-20"
+}
+
+### İş yükü raporu
+GET {{host}}/api/reports/workload
+X-User-Id: {{ayse}}
+
+### Görevi sil → 204
+DELETE {{host}}/api/tasks/{{taskId}}
+X-User-Id: {{ayse}}
