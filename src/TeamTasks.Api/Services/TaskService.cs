@@ -1,4 +1,6 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TeamTasks.Api.Contracts;
 using TeamTasks.Api.Data;
 using TeamTasks.Api.Domain;
@@ -55,6 +57,7 @@ public class TaskService(AppDbContext db, TimeProvider clock)
 
     public async Task<TaskResponse> UpdateAsync(int id, SaveTaskRequest request, CancellationToken ct)
     {
+        await using var transaction = await BeginWriteAsync(ct);
         var task = await FindAsync(id, ct);
         var newAssigneeId = request.AssigneeId!.Value;
         await EnsureAssigneeExistsAsync(newAssigneeId, ct);
@@ -69,6 +72,7 @@ public class TaskService(AppDbContext db, TimeProvider clock)
         task.Priority = request.Priority!.Value;
         task.DueDate = request.DueDate!.Value;
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return await GetAsync(id, ct);
     }
@@ -76,6 +80,7 @@ public class TaskService(AppDbContext db, TimeProvider clock)
     public async Task<TaskResponse> ChangeStatusAsync(
         int id, TaskItemStatus newStatus, User changedBy, CancellationToken ct)
     {
+        await using var transaction = await BeginWriteAsync(ct);
         var task = await db.Tasks.Include(t => t.SubTasks).SingleOrDefaultAsync(t => t.Id == id, ct)
             ?? throw TaskNotFound(id);
 
@@ -85,6 +90,7 @@ public class TaskService(AppDbContext db, TimeProvider clock)
             await EnsureCanTakeActiveTaskAsync(task.AssigneeId, ct);
         }
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return await GetAsync(id, ct);
     }
@@ -109,21 +115,28 @@ public class TaskService(AppDbContext db, TimeProvider clock)
 
     public async Task DeleteAsync(int id, CancellationToken ct)
     {
-        db.Tasks.Remove(await FindAsync(id, ct));
-        await db.SaveChangesAsync(ct);
+        // Alt görevler ve durum geçmişi veritabanındaki cascade ile birlikte silinir.
+        var deletedCount = await db.Tasks.Where(t => t.Id == id).ExecuteDeleteAsync(ct);
+        if (deletedCount == 0)
+        {
+            throw TaskNotFound(id);
+        }
     }
 
     public async Task<SubTaskResponse> AddSubTaskAsync(int taskId, AddSubTaskRequest request, CancellationToken ct)
     {
+        await using var transaction = await BeginWriteAsync(ct);
         var task = await FindAsync(taskId, ct);
         var subTask = task.AddSubTask(request.Title!);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return new SubTaskResponse(subTask.Id, subTask.Title, subTask.IsCompleted);
     }
 
     public async Task<SubTaskResponse> CompleteSubTaskAsync(int taskId, int subTaskId, CancellationToken ct)
     {
+        await using var transaction = await BeginWriteAsync(ct);
         var subTask = await db.SubTasks
             .SingleOrDefaultAsync(s => s.Id == subTaskId && s.TaskItemId == taskId, ct)
             ?? throw new AppException(ErrorKind.NotFound, "subtask_not_found",
@@ -131,9 +144,17 @@ public class TaskService(AppDbContext db, TimeProvider clock)
 
         subTask.Complete();
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return new SubTaskResponse(subTask.Id, subTask.Title, subTask.IsCompleted);
     }
+
+    /// <summary>
+    /// "Oku, kuralı kontrol et, yaz" adımlarını tek parça yapar. SQLite'ta bu transaction yazma kilidini
+    /// en başta alır (BEGIN IMMEDIATE): ikinci istek bekler ve ilkinin sonucunu görerek kontrol yapar.
+    /// </summary>
+    private Task<IDbContextTransaction> BeginWriteAsync(CancellationToken ct) =>
+        db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
 
     private async Task<TaskItem> FindAsync(int id, CancellationToken ct) =>
         await db.Tasks.SingleOrDefaultAsync(t => t.Id == id, ct) ?? throw TaskNotFound(id);

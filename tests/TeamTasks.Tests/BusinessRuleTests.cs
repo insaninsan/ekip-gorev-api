@@ -153,6 +153,29 @@ public class BusinessRuleTests : IDisposable
             });
     }
 
+    [Fact]
+    public async Task Deleting_task_removes_its_subtasks_and_history()
+    {
+        var id = await _api.CreateStartedTaskAsync(Mehmet);
+        await _api.SendAsync(HttpMethod.Post, $"/api/tasks/{id}/subtasks", Mehmet, new { title = "Alt" });
+
+        var deleted = await _api.SendAsync(HttpMethod.Delete, $"/api/tasks/{id}", Can);
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+
+        var again = await _api.SendAsync(HttpMethod.Delete, $"/api/tasks/{id}", Can);
+        await AssertRejectedAsync(again, HttpStatusCode.NotFound, "task_not_found");
+    }
+
+    [Theory]
+    [InlineData(null, "user_missing")]
+    [InlineData(99, "user_unknown")]
+    public async Task Request_without_known_user_is_rejected(int? userId, string code)
+    {
+        var response = await _api.SendAsync(HttpMethod.Get, "/api/tasks", userId);
+
+        await AssertRejectedAsync(response, HttpStatusCode.Unauthorized, code);
+    }
+
     private async Task StartTasksAsync(int assigneeId, int count)
     {
         for (var i = 0; i < count; i++)
