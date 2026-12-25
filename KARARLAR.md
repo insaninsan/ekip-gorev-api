@@ -50,15 +50,15 @@
 
 `EXPLAIN QUERY PLAN` üç alt sorgu için de `SEARCH ... USING COVERING INDEX` gösteriyor: gereken sütunların hepsi indekste, tabloya gidilmiyor.
 
-**Ölçüm** (Apple M1, Release derleme, `seed` komutuyla 10.000 görev, 200 tekrarın medyanı)
+**Ölçüm** (Apple M1, .NET 10, Release derleme, `seed` komutuyla 10.000 görev, 200 tekrarın medyanı)
 
 | Ölçülen | Süre |
 |---|---|
-| HTTP isteğinin tamamı | 1,9 ms (p95: 2,2 ms) |
-| Yalnızca SQL, indekslerle | 0,37 ms |
-| Yalnızca SQL, indeksler silinince | 6,0 ms |
+| HTTP isteğinin tamamı | 1,9 ms (p95: 2,0 ms) |
+| Yalnızca SQL, indekslerle | 0,39 ms |
+| Yalnızca SQL, indeksler silinince | 6,1 ms |
 
-Uygulama açıldıktan sonraki ilk istek yaklaşık 150 ms sürüyor (derleme ve EF Core hazırlığı). 10.000 görevde indekssiz hali de kabul edilebilir; indekslerin asıl faydası veri büyüdükçe ortaya çıkar. Bedeli, her görev yazımında iki indeksin de güncellenmesi.
+Uygulama açıldıktan sonraki ilk istek yaklaşık 180 ms sürüyor (derleme ve EF Core hazırlığı). 10.000 görevde indekssiz hali de kabul edilebilir; indekslerin asıl faydası veri büyüdükçe ortaya çıkar. Bedeli, her görev yazımında iki indeksin de güncellenmesi.
 
 ## Düşünme sorusu: aynı anda iki başlatma
 
@@ -83,4 +83,4 @@ Uygulama açıldıktan sonraki ilk istek yaklaşık 150 ms sürüyor (derleme ve
 - **Geçmiş bir son tarih girilebilir.** Zaten gecikmiş bir iş de sisteme eklenebilmeli.
 - **Tamamlanan görev, şu an atandığı kişinin ortalamasına yazılır.** Done bir görev başkasına atanırsa ortalama da onunla gider.
 - **Silme kalıcıdır.** Alt görevler ve durum geçmişi de silinir; silinen görev rapora girmez.
-- **.NET 8 hedefleniyor.** Geliştirme bilgisayarımda kurulu sürüm buydu. Resmi desteği Kasım 2026'da bitti; gerçek bir üründe .NET 10'a geçerdim. `RollForward` ayarı, yalnızca daha yeni sürümün kurulu olduğu bilgisayarlarda da çalışmasını sağlıyor.
+- **.NET 10 hedefleniyor.** Projeye bilgisayarımda kurulu olan .NET 8 ile başladım; desteği Kasım 2026'da bittiği için .NET 10'a geçirdim. Daha yeni olan .NET 11 yerine, desteği Kasım 2028'e kadar süren uzun destekli (LTS) sürümü seçtim. Bedeli: projeyi derlemek için .NET 10 SDK gerekiyor.

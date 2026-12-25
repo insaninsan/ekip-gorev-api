@@ -1,4 +1,4 @@
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace TeamTasks.Api.Http;
@@ -15,12 +15,9 @@ public static class SwaggerSetup
             Type = SecuritySchemeType.ApiKey,
             Description = "Kullanıcı Id: 1 Ayşe (yönetici), 2 Mehmet, 3 Zeynep, 4 Can"
         });
-        options.AddSecurityRequirement(new OpenApiSecurityRequirement
+        options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
         {
-            [new OpenApiSecurityScheme
-            {
-                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "CurrentUser" }
-            }] = []
+            [new OpenApiSecuritySchemeReference("CurrentUser", document)] = []
         });
     }
 }

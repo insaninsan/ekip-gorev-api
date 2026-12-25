@@ -3,12 +3,12 @@
 Küçük bir yazılım ekibinin görevlerini takip ettiği REST API. Görevler, alt görevler, kurallı durum
 geçişleri, durum geçmişi ve kişi başına iş yükü raporu içerir. Arayüz yoktur; Swagger ile denenebilir.
 
-**Teknoloji:** C# / .NET 8 Web API, EF Core, SQLite, xUnit
+**Teknoloji:** C# / .NET 10 Web API, EF Core, SQLite, xUnit
 **Kararlar ve gerekçeleri:** [KARARLAR.md](KARARLAR.md)
 
 ## Kurulum
 
-Gereken tek şey [.NET SDK](https://dotnet.microsoft.com/download) 8 veya daha yenisidir. Veritabanı sunucusu gerekmez.
+Gereken tek şey [.NET SDK](https://dotnet.microsoft.com/download) 10 veya daha yenisidir. Veritabanı sunucusu gerekmez.
 
 ```bash
 git clone <depo-adresi>
