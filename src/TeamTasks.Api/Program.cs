@@ -1,14 +1,26 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using TeamTasks.Api.Data;
+using TeamTasks.Api.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddScoped<CurrentUser>();
 
-builder.Services.AddControllers();
+builder.Services.AddExceptionHandler<AppExceptionHandler>();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDefaults.Apply);
+
+builder.Services.AddControllers().AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+    // Bilinmeyen alanlar sessizce yok sayılmaz. Örneğin görev güncellerken "status"
+    // gönderen istemci, durumun değişmediğini 400 cevabından anlar.
+    options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+});
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options => options.AddCurrentUserHeader());
 
 var app = builder.Build();
 
@@ -18,8 +30,13 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
 
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseSwagger();
 app.UseSwaggerUI();
+app.UseWhen(
+    context => context.Request.Path.StartsWithSegments("/api"),
+    api => api.UseMiddleware<CurrentUserMiddleware>());
 app.MapControllers();
 
 app.Run();
