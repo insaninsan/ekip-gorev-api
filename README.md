@@ -76,6 +76,15 @@ Bütün hatalar aynı biçimdedir (ProblemDetails). `code` alanı sabittir, iste
 }
 ```
 
+Gönderilen veri hatalıysa (400, `invalid_request`) cevapta alan alan nedenleri veren `errors` da bulunur:
+
+```json
+"errors": {
+  "title": ["Başlık zorunludur."],
+  "priority": ["Böyle bir alan yok ya da değeri geçerli değil."]
+}
+```
+
 | HTTP | Ne zaman |
 |---|---|
 | 400 | Eksik/hatalı alan, bilinmeyen alan, olmayan kişiye atama |

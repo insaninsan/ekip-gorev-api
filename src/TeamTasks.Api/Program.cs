@@ -17,8 +17,17 @@ builder.Services.AddScoped<SampleDataSeeder>();
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDefaults.Apply);
 
-builder.Services.AddControllers().AddJsonOptions(options =>
+builder.Services.AddControllers(options =>
 {
+    options.UseTurkishBindingMessages();
+    // Gövde okunamadığında asıl hatanın yanına bir de "request zorunludur" hatası eklenmesin.
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+})
+.ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ValidationErrors.CreateResponse)
+.AddJsonOptions(options =>
+{
+    // Hatanın kendisi ValidationErrors'a ulaşsın; mesajı orada yazılıyor.
+    options.AllowInputFormatterExceptionMessages = false;
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
     // Bilinmeyen alanlar sessizce yok sayılmaz. Örneğin görev güncellerken "status"
     // gönderen istemci, durumun değişmediğini 400 cevabından anlar.

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -76,8 +77,32 @@ public class TaskEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = (await ReadAsync<JsonElement>(response)).GetProperty("errors");
         Assert.Equal(
-            ["AssigneeId", "DueDate", "Priority", "Title"],
+            ["assigneeId", "dueDate", "priority", "title"],
             errors.EnumerateObject().Select(e => e.Name).Order());
+    }
+
+    [Theory]
+    [InlineData("""{"title":"x","assigneeId":2,"priority":"Acil","dueDate":"2030-01-01"}""", "priority", "Böyle bir alan yok ya da değeri geçerli değil.")]
+    [InlineData("""{"title":"x","assigneeId":2,"priority":"Low","dueDate":"yarın"}""", "dueDate", "Böyle bir alan yok ya da değeri geçerli değil.")]
+    [InlineData("""{"title":"x","renk":"mavi"}""", "renk", "Böyle bir alan yok ya da değeri geçerli değil.")]
+    [InlineData("merhaba", "body", "İstek gövdesi geçerli bir JSON nesnesi değil.")]
+    [InlineData("[]", "body", "İstek gövdesi geçerli bir JSON nesnesi değil.")]
+    [InlineData("null", "body", "İstek gövdesi boş olamaz.")]
+    [InlineData("", "body", "İstek gövdesi boş olamaz.")]
+    public async Task Unreadable_body_is_explained_in_plain_turkish(string json, string field, string message)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/tasks")
+        {
+            Headers = { { "X-User-Id", "1" } },
+            Content = new StringContent(json, Encoding.UTF8, "application/json")
+        };
+
+        var response = await _api.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var error = Assert.Single((await ReadAsync<JsonElement>(response)).GetProperty("errors").EnumerateObject());
+        Assert.Equal((field, message), (error.Name, error.Value[0].GetString()));
     }
 
     [Fact]
